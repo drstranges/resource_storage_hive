@@ -2,7 +2,8 @@
 [![pub package](https://img.shields.io/pub/v/resource_storage_hive.svg)](https://pub.dev/packages/resource_storage_hive)
 
 Simple implementation of persistent resource storage for [cached_resource](https://pub.dev/packages/cached_resource) package,
-based on [hive](https://pub.dev/packages/hive) that stores a value as a JSON string.
+based on [hive_ce](https://pub.dev/packages/hive_ce) (community edition of Hive, the maintained fork
+of [hive](https://pub.dev/packages/hive)) that stores a value as a JSON string.
 
 ## Usage
 
@@ -11,7 +12,7 @@ Add `resource_storage_hive` as a dependency in your pubspec.yaml file.
 ```yaml
 dependencies:
   cached_resource: ^1.3.0
-  resource_storage_hive: ^1.1.0
+  resource_storage_hive: ^2.0.0
 ```
 
 Requires Dart 3.8 and Flutter 3.32 or newer.
@@ -27,6 +28,18 @@ void main() {
   runApp(const MyApp());
 }
 ```
+
+### Warning: upgrade from versions before 2.0.0
+
+Since version 2.0.0 the package uses `hive_ce` instead of discontinued `hive`.
+
+* Stored data is kept: `hive_ce` uses the same file format, and the data is stored in the same folder.
+  Data written by version 1.x is read by version 2.0.0 (and vice versa).
+* Breaking change only if you use `HiveProvider` directly: `HiveProvider.ensureInitialized()` returns
+  `HiveImpl` of `hive_ce` and `HiveProvider.registerAdapters` accepts `TypeAdapter` of `hive_ce` now.
+  Replace `import 'package:hive/hive.dart'` with `import 'package:hive_ce/hive_ce.dart'` for such code.
+* If you use only `HiveResourceStorage` and `HiveResourceStorageProvider`, no changes are required.
+  Your application can still use `hive` for its own boxes, the packages do not conflict.
 
 ## Components
 
