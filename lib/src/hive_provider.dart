@@ -24,14 +24,14 @@ final class HiveProvider {
 
   /// Returns separate Hive instance and ensures that it is initialized.
   Future<HiveImpl> ensureInitialized() => _lock.synchronized(() async {
-        if (_needInitialize) {
-          _hive.registerAdapter(HiveCacheEntryAdapter());
-          var appDir = await getApplicationDocumentsDirectory();
-          _hive.init(path_utils.join(appDir.path, 'hive_res_storage'));
-          _needInitialize = false;
-        }
-        return _hive;
-      });
+    if (_needInitialize) {
+      _hive.registerAdapter(HiveCacheEntryAdapter());
+      var appDir = await getApplicationDocumentsDirectory();
+      _hive.init(path_utils.join(appDir.path, 'hive_res_storage'));
+      _needInitialize = false;
+    }
+    return _hive;
+  });
 
   /// Registers [adapters] in Hive instance that used by [HiveResourceStorage]
   Future<void> registerAdapters(List<TypeAdapter> adapters) async {

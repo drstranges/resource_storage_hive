@@ -4,7 +4,7 @@
 
 /// Persistent resource storage implementation based on Hive database.
 /// Stores a value as a JSON string.
-library resource_storage_hive;
+library;
 
 export 'src/hive_provider.dart';
 export 'src/hive_resource_storage.dart';

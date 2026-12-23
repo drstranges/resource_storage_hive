@@ -3,7 +3,9 @@
 // found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:hive/hive.dart';
 import 'package:resource_storage/resource_storage.dart';
 import 'package:synchronized/synchronized.dart';
@@ -58,14 +60,15 @@ class HiveResourceStorage<K, V> implements ResourceStorage<K, V> {
     StorageExecutor executor = syncStorageExecutor,
     TimestampProvider timestampProvider = const TimestampProvider(),
     ResourceLogger? logger,
-  })  : _logger = logger,
-        _timestampProvider = timestampProvider,
-        _storageAdapter = JsonStorageAdapter<V>(
-          decode: decode,
-          executor: executor,
-          logger: logger,
-        );
+  }) : _logger = logger,
+       _timestampProvider = timestampProvider,
+       _storageAdapter = JsonStorageAdapter<V>(
+         decode: decode,
+         executor: executor,
+         logger: logger,
+       );
 
+  static const _maxKeyLength = 255;
   static final _lock = Lock();
   final ResourceLogger? _logger;
   final String storageName;
@@ -97,10 +100,11 @@ class HiveResourceStorage<K, V> implements ResourceStorage<K, V> {
         return CacheEntry(value, storeTime: cache.storeTime);
       } catch (e, trace) {
         _logger?.trace(
-            LoggerLevel.error,
-            'Error on load resource from [$storageName] by key [$storageKey]',
-            e,
-            trace);
+          LoggerLevel.error,
+          'Error on load resource from [$storageName] by key [$storageKey]',
+          e,
+          trace,
+        );
       }
     }
     return null;
@@ -124,7 +128,21 @@ class HiveResourceStorage<K, V> implements ResourceStorage<K, V> {
     await (await _ensureBox()).delete(storageKey);
   }
 
-  String _resolveStorageKey(K key) {
+  String _resolveStorageKey(K key) => _toHiveKey(_keyToString(key));
+
+  /// Hive stores the length of a key in a single byte, so a key longer than
+  /// 255 bytes (in UTF-8) can not be stored: Hive throws an error or even
+  /// writes a corrupted entry that makes the whole box unreadable.
+  /// Such keys are replaced by their hash.
+  String _toHiveKey(String key) {
+    // One UTF-16 code unit takes up to 3 bytes in UTF-8.
+    if (key.length * 3 <= _maxKeyLength) return key;
+    final bytes = utf8.encode(key);
+    if (bytes.length <= _maxKeyLength) return key;
+    return 'sha256:${sha256.convert(bytes)}';
+  }
+
+  String _keyToString(K key) {
     if (key is String) return key;
     // Try to resolve resource key
     final dynamic dynamicKey = key;
@@ -144,22 +162,23 @@ class HiveResourceStorage<K, V> implements ResourceStorage<K, V> {
   }
 
   Future<Box<HiveCacheEntry>> _ensureBox() => _lock.synchronized(() async {
-        final hive = await HiveProvider.instance.ensureInitialized();
-        Box<HiveCacheEntry> box;
-        try {
-          box = await hive.openBox(storageName);
-        } catch (e, trace) {
-          _logger?.trace(
-              LoggerLevel.error,
-              'Error on open box [$storageName]'
-              ' => trying to recreate box. Cached data will be lost!',
-              e,
-              trace);
-          await hive.deleteBoxFromDisk(storageName);
-          box = await hive.openBox(storageName);
-        }
-        return box;
-      });
+    final hive = await HiveProvider.instance.ensureInitialized();
+    Box<HiveCacheEntry> box;
+    try {
+      box = await hive.openBox(storageName);
+    } catch (e, trace) {
+      _logger?.trace(
+        LoggerLevel.error,
+        'Error on open box [$storageName]'
+        ' => trying to recreate box. Cached data will be lost!',
+        e,
+        trace,
+      );
+      await hive.deleteBoxFromDisk(storageName);
+      box = await hive.openBox(storageName);
+    }
+    return box;
+  });
 
   @override
   String toString() => 'HiveResourceStorage($storageName)';
